@@ -1,1 +1,145 @@
 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AFRICA QUEST</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101b25;color:white;font-family:Arial;text-align:center}
+header{padding:18px;background:#172b38}
+h1{color:#f5bd48;margin:5px}
+canvas{display:block;width:100%;max-width:800px;margin:15px auto;background:#87ceeb;border:3px solid #f5bd48;border-radius:10px;touch-action:none}
+.info{display:flex;justify-content:center;gap:25px;font-size:17px}
+.controls{display:flex;justify-content:center;gap:18px;margin:15px}
+button{background:#f5bd48;color:#17202a;border:0;border-radius:12px;padding:15px 24px;font-size:19px;font-weight:bold;touch-action:none}
+#message{color:#f5bd48;font-weight:bold;min-height:24px}
+</style>
+</head>
+<body>
+<header>
+<h1>🌍 AFRICA QUEST</h1>
+<p>Explore Africa. Collect treasures. Become a legend!</p>
+</header>
+<div class="info">
+<span>🪙 Coins: <b id="coins">0</b></span>
+<span>❤️ Lives: <b id="lives">3</b></span>
+</div>
+<canvas id="game" width="800" height="400"></canvas>
+<p id="message">Collect the coins and avoid the obstacles!</p>
+<div class="controls">
+<button id="left">⬅️</button>
+<button id="jump">⬆️ JUMP</button>
+<button id="right">➡️</button>
+</div>
+<button onclick="restart()">RESTART GAME</button>
+<script>
+const canvas=document.getElementById("game");
+const ctx=canvas.getContext("2d");
+let player,coins,lives,obstacles,treasures,keys,playing,score;
+function restart(){
+player={x:60,y:290,w:35,h:55,vy:0,ground:true};
+coins=0;lives=3;score=0;playing=true;
+obstacles=[{x:350,y:335,w:35,h:35},{x:600,y:320,w:35,h:50}];
+treasures=[{x:230,y:280},{x:470,y:240},{x:700,y:280}];
+keys={};document.getElementById("message").textContent="Your adventure begins!";
+updateInfo();draw();
+}
+function updateInfo(){
+document.getElementById("coins").textContent=coins;
+document.getElementById("lives").textContent=lives;
+}
+function draw(){
+ctx.clearRect(0,0,800,400);
+let sky=ctx.createLinearGradient(0,0,0,400);
+sky.addColorStop(0,"#68c5ed");sky.addColorStop(1,"#e8d59b");
+ctx.fillStyle=sky;ctx.fillRect(0,0,800,400);
+// Sun
+ctx.fillStyle="#ffdf55";ctx.beginPath();ctx.arc(690,75,40,0,7);ctx.fill();
+// Distant hills
+ctx.fillStyle="#b0b96b";
+ctx.beginPath();ctx.moveTo(0,290);ctx.quadraticCurveTo(180,170,350,290);
+ctx.quadraticCurveTo(570,150,800,280);ctx.lineTo(800,400);ctx.lineTo(0,400);ctx.fill();
+// Ground
+ctx.fillStyle="#9b652e";ctx.fillRect(0,350,800,50);
+ctx.fillStyle="#d49a42";ctx.fillRect(0,350,800,8);
+// Trees
+for(let x of [100,550,750]){
+ctx.fillStyle="#704321";ctx.fillRect(x,250,15,100);
+ctx.fillStyle="#277a39";ctx.beginPath();ctx.arc(x+7,245,35,0,7);ctx.fill();
+}
+// Coins
+treasures.forEach(c=>{
+if(!c.got){
+ctx.fillStyle="#ffcc22";ctx.beginPath();ctx.arc(c.x,c.y,13,0,7);ctx.fill();
+ctx.strokeStyle="#a56a00";ctx.lineWidth=3;ctx.stroke();
+ctx.fillStyle="#fff1a0";ctx.fillRect(c.x-2,c.y-8,4,16);
+}});
+// Obstacles
+obstacles.forEach(o=>{
+ctx.fillStyle="#74452b";ctx.fillRect(o.x,o.y,o.w,o.h);
+ctx.fillStyle="#a56b39";ctx.fillRect(o.x+5,o.y+5,o.w-10,8);
+});
+// Hero
+ctx.fillStyle="#30201a";ctx.fillRect(player.x+8,player.y,20,20);
+ctx.fillStyle="#a85b32";ctx.fillRect(player.x+5,player.y+20,27,25);
+ctx.fillStyle="#e7ad70";ctx.fillRect(player.x+10,player.y+5,17,13);
+ctx.fillStyle="#172b38";ctx.fillRect(player.x+5,player.y+45,10,10);
+ctx.fillRect(player.x+22,player.y+45,10,10);
+ctx.fillStyle="#fff";ctx.fillRect(player.x+20,player.y+10,3,3);
+// Finish marker
+ctx.fillStyle="#fff";ctx.fillRect(775,260,5,90);
+ctx.fillStyle="#e74c3c";ctx.fillRect(780,260,20,15);
+}
+function overlap(a,b){
+return a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;
+}
+function update(){
+if(!playing)return;
+if(keys.left)player.x-=4;
+if(keys.right)player.x+=4;
+player.x=Math.max(0,Math.min(765,player.x));
+player.vy+=0.55;player.y+=player.vy;
+if(player.y+55>=350){player.y=295;player.vy=0;player.ground=true;}
+treasures.forEach(c=>{
+if(!c.got&&overlap(player,{x:c.x-12,y:c.y-12,w:24,h:24})){
+c.got=true;coins++;updateInfo();
+}});
+obstacles.forEach(o=>{
+if(overlap(player,o)){
+lives--;player.x=60;player.y=295;player.vy=0;
+updateInfo();
+if(lives<=0){
+playing=false;document.getElementById("message").textContent="Game over! Press restart.";
+}
+}});
+if(coins===3&&player.x>750){
+playing=false;document.getElementById("message").textContent="🏆 LEVEL COMPLETE! You are a legend!";
+}
+draw();
+}
+function jump(){
+if(playing&&player.ground){player.vy=-12;player.ground=false;}
+}
+function bind(id,key){
+let b=document.getElementById(id);
+b.addEventListener("pointerdown",e=>{e.preventDefault();keys[key]=true;});
+["pointerup","pointerleave","pointercancel"].forEach(ev=>b.addEventListener(ev,()=>keys[key]=false));
+}
+bind("left","left");bind("right","right");
+document.getElementById("jump").addEventListener("pointerdown",e=>{e.preventDefault();jump();});
+window.addEventListener("keydown",e=>{
+if(e.key==="ArrowLeft")keys.left=true;
+if(e.key==="ArrowRight")keys.right=true;
+if(e.key===" "||e.key==="ArrowUp")jump();
+});
+window.addEventListener("keyup",e=>{
+if(e.key==="ArrowLeft")keys.left=false;
+if(e.key==="ArrowRight")keys.right=false;
+});
+restart();
+setInterval(update,1000/60);
+</script>
+</body>
+</html>
