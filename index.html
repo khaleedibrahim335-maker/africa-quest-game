@@ -3,85 +3,86 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AFRICA QUEST</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AFRICA QUEST - Power Awakens</title>
 <style>
 *{box-sizing:border-box}
-body{
- margin:0;padding:12px;
- background:#172b25;color:white;
- font-family:Arial,sans-serif;text-align:center;
-}
-h1{color:#ffd34e;font-size:clamp(30px,8vw,52px);margin:12px 0 4px}
-.subtitle{color:#f4dca0;margin:5px 0 14px}
-canvas{
- display:block;width:100%;max-width:800px;height:auto;
- margin:12px auto;border:3px solid #e8b94c;
- border-radius:12px;background:#8bd2e8;
- touch-action:none;
-}
-button{
- border:0;border-radius:12px;padding:14px 18px;
- margin:5px;background:#f5b92f;color:#33200b;
- font-size:17px;font-weight:bold;cursor:pointer;
- touch-action:none;
-}
+body{margin:0;padding:12px;background:#172b25;color:white;font-family:Arial;text-align:center}
+h1{color:#ffd34e;font-size:clamp(30px,8vw,50px);margin:12px 0}
+.subtitle{color:#f4dca0}
+canvas{display:block;width:100%;max-width:800px;height:auto;margin:12px auto;border:3px solid #e8b94c;border-radius:12px;background:#8bd2e8;touch-action:none}
+button{border:0;border-radius:12px;padding:14px 17px;margin:5px;background:#f5b92f;color:#33200b;font-size:16px;font-weight:bold;touch-action:none}
 button:active{transform:scale(.95)}
-.controls{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
-.controls button{min-width:90px}
-#message{color:#ffe29a;min-height:24px;font-weight:bold}
+.controls{display:flex;justify-content:center;gap:5px;flex-wrap:wrap}
+.controls button{min-width:75px}
+#message{color:#ffe29a;min-height:25px;font-weight:bold}
 </style>
 </head>
 <body>
-
 <h1>AFRICA QUEST</h1>
-<p class="subtitle">Explore Africa. Collect treasures. Become a legend!</p>
-
+<p class="subtitle">The Power Awakens ⚔️</p>
 <canvas id="game" width="800" height="420"></canvas>
-
-<div id="message">Your African adventure awaits!</div>
+<div id="message">A new adventure awaits!</div>
 <button id="start">PLAY GAME</button>
 <button id="restart">RESTART</button>
-
 <div class="controls">
 <button id="left">◀ LEFT</button>
 <button id="jump">⬆ JUMP</button>
 <button id="right">RIGHT ▶</button>
+<button id="attack">⚡ ATTACK</button>
 </div>
-<p>Run, jump over obstacles and collect golden coins!</p>
+<p>Defeat enemies, collect coins and magical energy!</p>
 
 <script>
 const canvas=document.getElementById("game");
 const ctx=canvas.getContext("2d");
 const message=document.getElementById("message");
 const startButton=document.getElementById("start");
-
 const ground=350;
-let mode="menu",score=0,lives=3,camera=0,frame=0;
+let mode="menu",score=0,lives=3,energy=100;
+let level=1,camera=0,frame=0;
 let keys={left:false,right:false};
-let hero,coins,obstacles;
+let hero,coins,crystals,enemies,shots;
+let invulnerable=0;
 
 function reset(){
- score=0;lives=3;camera=0;frame=0;
- hero={x:100,y:ground-52,w:38,h:52,vx:0,vy:0,onGround:true};
- coins=Array.from({length:25},(_,i)=>({
-  x:300+i*180,y:245-(i%3)*35,taken:false
- }));
- obstacles=Array.from({length:18},(_,i)=>({
-  x:500+i*230,y:ground-36,w:32,h:36
- }));
+ score=0;lives=3;energy=100;level=1;
+ camera=0;frame=0;invulnerable=0;
+ hero={x:100,y:298,w:38,h:52,vx:0,vy:0,onGround:true,face:1};
+ coins=[];crystals=[];enemies=[];shots=[];
+ createLevel();
+}
+
+function createLevel(){
+ coins=[];crystals=[];enemies=[];shots=[];
+ for(let i=0;i<12;i++){
+  coins.push({x:300+i*180,y:245-(i%3)*30,taken:false});
+ }
+ for(let i=0;i<4;i++){
+  crystals.push({x:650+i*650,y:265,taken:false});
+ }
+ for(let i=0;i<level+3;i++){
+  enemies.push({
+   x:550+i*430,y:ground-42,w:38,h:42,
+   start:550+i*430,health:2,dead:false,
+   direction:i%2?1:-1
+  });
+ }
+ hero.x=level===1?100:camera+100;
+ hero.y=ground-52;
+ hero.vy=0;
 }
 
 function background(){
  let sky=ctx.createLinearGradient(0,0,0,420);
- sky.addColorStop(0,"#65c4e9");
- sky.addColorStop(1,"#f7d38a");
+ sky.addColorStop(0,level===3?"#6656a5":"#65c4e9");
+ sky.addColorStop(1,level===3?"#d28b72":"#f7d38a");
  ctx.fillStyle=sky;ctx.fillRect(0,0,800,420);
 
  ctx.fillStyle="#fff0a8";
  ctx.beginPath();ctx.arc(680,85,43,0,Math.PI*2);ctx.fill();
 
- ctx.fillStyle="#b5a15a";
+ ctx.fillStyle=level===2?"#526c50":"#b5a15a";
  ctx.beginPath();
  ctx.moveTo(0,290);ctx.lineTo(170,160);
  ctx.lineTo(350,290);ctx.lineTo(530,170);
@@ -90,165 +91,194 @@ function background(){
  for(let i=0;i<6;i++){
   let x=((i*230-camera*.25)%1050+1050)%1050-100;
   ctx.fillStyle="#68452b";ctx.fillRect(x,210,13,140);
-  ctx.fillStyle="#24723b";
+  ctx.fillStyle=level===2?"#235e50":"#24723b";
   ctx.beginPath();ctx.arc(x+7,195,48,0,Math.PI*2);ctx.fill();
   ctx.beginPath();ctx.arc(x-20,220,30,0,Math.PI*2);ctx.fill();
  }
-
- ctx.fillStyle="#638b46";ctx.fillRect(0,ground,800,70);
+ ctx.fillStyle=level===3?"#59413a":"#638b46";
+ ctx.fillRect(0,ground,800,70);
  ctx.fillStyle="#426b32";ctx.fillRect(0,ground,800,8);
 }
 
 function drawHero(){
- const x=hero.x-camera;
- const y=hero.y;
- const running=hero.onGround&&(keys.left||keys.right);
- const swing=running?Math.sin(frame*.35)*9:0;
- const jumping=!hero.onGround;
+ let x=hero.x-camera,y=hero.y;
+ let swing=hero.onGround&&(keys.left||keys.right)?Math.sin(frame*.35)*8:0;
+ ctx.save();ctx.translate(x+19,y+26);
 
- ctx.save();
- ctx.translate(x+19,y+26);
+ ctx.fillStyle="rgba(0,0,0,.2)";
+ ctx.beginPath();ctx.ellipse(0,29,18,5,0,0,Math.PI*2);ctx.fill();
 
- // Shadow
- ctx.fillStyle="rgba(0,0,0,.18)";
- ctx.beginPath();ctx.ellipse(0,29,jumping?12:19,5,0,0,Math.PI*2);ctx.fill();
+ ctx.strokeStyle="#30221c";ctx.lineWidth=7;ctx.lineCap="round";
+ ctx.beginPath();ctx.moveTo(-7,13);ctx.lineTo(-10+swing,26);ctx.stroke();
+ ctx.beginPath();ctx.moveTo(7,13);ctx.lineTo(10-swing,26);ctx.stroke();
 
- // Legs
- ctx.strokeStyle="#29231e";ctx.lineWidth=7;ctx.lineCap="round";
- ctx.beginPath();
- ctx.moveTo(-7,13);
- ctx.lineTo(-9+swing,24);
- ctx.lineTo(-12+swing,27);
- ctx.stroke();
- ctx.beginPath();
- ctx.moveTo(7,13);
- ctx.lineTo(9-swing,24);
- ctx.lineTo(12-swing,27);
- ctx.stroke();
+ ctx.fillStyle="#56351f";
+ ctx.fillRect(-17+swing,24,12,7);ctx.fillRect(7-swing,24,12,7);
 
- // Boots
- ctx.strokeStyle="#56351f";ctx.lineWidth=8;
- ctx.beginPath();ctx.moveTo(-12+swing,27);ctx.lineTo(-17+swing,27);ctx.stroke();
- ctx.beginPath();ctx.moveTo(12-swing,27);ctx.lineTo(17-swing,27);ctx.stroke();
-
- // Arms
  ctx.strokeStyle="#9b542d";ctx.lineWidth=8;
- ctx.beginPath();
- ctx.moveTo(-12,-5);ctx.lineTo(-17-swing*.6,7);ctx.stroke();
- ctx.beginPath();
- ctx.moveTo(12,-5);ctx.lineTo(17+swing*.6,7);ctx.stroke();
+ ctx.beginPath();ctx.moveTo(-12,-5);ctx.lineTo(-17,7);ctx.stroke();
+ ctx.beginPath();ctx.moveTo(12,-5);ctx.lineTo(17,7);ctx.stroke();
 
- // Hands
- ctx.fillStyle="#9b542d";
- ctx.beginPath();ctx.arc(-17-swing*.6,8,5,0,Math.PI*2);ctx.fill();
- ctx.beginPath();ctx.arc(17+swing*.6,8,5,0,Math.PI*2);ctx.fill();
-
- // Adventure tunic
  ctx.fillStyle="#d99a32";
- ctx.beginPath();
- ctx.moveTo(-12,-13);ctx.lineTo(12,-13);
- ctx.lineTo(15,14);ctx.lineTo(-15,14);ctx.closePath();ctx.fill();
-
- // Chest sash
+ ctx.fillRect(-13,-14,26,28);
  ctx.strokeStyle="#f5df91";ctx.lineWidth=4;
  ctx.beginPath();ctx.moveTo(-10,-10);ctx.lineTo(10,10);ctx.stroke();
 
- // Neck
- ctx.fillStyle="#9b542d";ctx.fillRect(-5,-19,10,8);
-
- // Head
- ctx.fillStyle="#9b542d";
+ ctx.fillStyle="#9b542d";ctx.fillRect(-5,-20,10,8);
  ctx.beginPath();ctx.arc(0,-26,13,0,Math.PI*2);ctx.fill();
-
- // Hair
  ctx.fillStyle="#241b17";
  ctx.beginPath();ctx.arc(0,-30,13,Math.PI,Math.PI*2);ctx.fill();
-
- // Headband
  ctx.fillStyle="#d13e2d";ctx.fillRect(-12,-31,24,5);
  ctx.fillStyle="#f6d44b";ctx.fillRect(-3,-32,6,6);
+ ctx.fillStyle="white";ctx.fillRect(4,-27,3,3);
 
- // Face
- ctx.fillStyle="#fff";
- ctx.beginPath();ctx.arc(5,-26,2,0,Math.PI*2);ctx.fill();
- ctx.fillStyle="#241b17";
- ctx.beginPath();ctx.arc(6,-26,1,0,Math.PI*2);ctx.fill();
-
+ if(invulnerable>0&&frame%8<4){
+  ctx.strokeStyle="#fff";ctx.lineWidth=3;
+  ctx.beginPath();ctx.arc(0,-2,32,0,Math.PI*2);ctx.stroke();
+ }
  ctx.restore();
+}
+
+function drawEnemy(e){
+ let x=e.x-camera;
+ if(x < -60||x>860||e.dead)return;
+ ctx.fillStyle="#573c82";
+ ctx.beginPath();
+ ctx.arc(x+19,e.y+19,20,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle="#a58be0";
+ ctx.fillRect(x+4,e.y+27,30,14);
+ ctx.fillStyle="#fff";
+ ctx.fillRect(x+8,e.y+12,7,8);
+ ctx.fillRect(x+23,e.y+12,7,8);
+ ctx.fillStyle="#222";
+ ctx.fillRect(x+11,e.y+14,3,4);
+ ctx.fillRect(x+25,e.y+14,3,4);
+ ctx.fillStyle="#f4d34f";
+ ctx.fillRect(x+10,e.y+3,18,5);
 }
 
 function draw(){
  background();
-
  coins.forEach(c=>{
   if(c.taken)return;
   let x=c.x-camera;
-  if(x < -30 || x > 830)return;
+  if(x< -30||x>830)return;
   ctx.fillStyle="#ffce27";
   ctx.beginPath();ctx.arc(x,c.y,11,0,Math.PI*2);ctx.fill();
   ctx.strokeStyle="#fff0a0";ctx.lineWidth=3;ctx.stroke();
  });
-
- obstacles.forEach(o=>{
-  let x=o.x-camera;
-  if(x < -50 || x > 850)return;
-  ctx.fillStyle="#70452a";
-  ctx.beginPath();
-  ctx.moveTo(x,o.y+o.h);
-  ctx.lineTo(x+o.w/2,o.y);
-  ctx.lineTo(x+o.w,o.y+o.h);
-  ctx.fill();
+ crystals.forEach(c=>{
+  if(c.taken)return;
+  let x=c.x-camera;
+  if(x< -30||x>830)return;
+  ctx.fillStyle="#51f5ff";
+  ctx.beginPath();ctx.moveTo(x,c.y-14);ctx.lineTo(x+12,c.y);ctx.lineTo(x,c.y+14);ctx.lineTo(x-12,c.y);ctx.closePath();ctx.fill();
+  ctx.strokeStyle="white";ctx.stroke();
  });
-
+ obstaclesDraw();
+ enemies.forEach(drawEnemy);
+ shots.forEach(s=>{
+  let x=s.x-camera;
+  ctx.fillStyle="#ffdc38";
+  ctx.shadowColor="#ff9d00";ctx.shadowBlur=18;
+  ctx.beginPath();ctx.arc(x,s.y,9,0,Math.PI*2);ctx.fill();
+  ctx.shadowBlur=0;
+ });
  drawHero();
+ ctx.fillStyle="#18352a";ctx.font="bold 19px Arial";
+ ctx.fillText("COINS: "+score,15,27);
+ ctx.fillText("LIVES: "+lives,180,27);
+ ctx.fillText("LEVEL: "+level,335,27);
+ ctx.fillText("POWER",535,27);
+ ctx.fillStyle="#222";ctx.fillRect(610,12,150,16);
+ ctx.fillStyle="#26e4d0";ctx.fillRect(610,12,150*energy/100,16);
+}
 
- ctx.fillStyle="#18352a";
- ctx.font="bold 21px Arial";
- ctx.fillText("COINS: "+score,20,32);
- ctx.fillText("LIVES: "+lives,650,32);
+function obstaclesDraw(){
+ for(let i=0;i<18;i++){
+  let x=500+i*230-camera;
+  if(x< -40||x>840)continue;
+  ctx.fillStyle="#70452a";
+  ctx.beginPath();ctx.moveTo(x,ground);ctx.lineTo(x+16,ground-36);ctx.lineTo(x+32,ground);ctx.fill();
+ }
+}
+
+function attack(){
+ if(mode!=="playing")return;
+ if(energy<20){
+  message.textContent="Not enough energy! Collect a blue crystal.";
+  return;
+ }
+ energy-=20;
+ shots.push({x:hero.x+hero.w/2+hero.face*20,y:hero.y+24,vx:hero.face*9});
 }
 
 function update(){
  if(mode!=="playing")return;
  frame++;
+ if(invulnerable>0)invulnerable--;
 
  hero.vx=keys.left?-4.2:keys.right?4.2:0;
+ if(hero.vx!==0)hero.face=hero.vx>0?1:-1;
  hero.x=Math.max(0,hero.x+hero.vx);
-
- hero.vy+=.55;
- hero.y+=hero.vy;
-
+ hero.vy+=.55;hero.y+=hero.vy;
  if(hero.y+hero.h>=ground){
-  hero.y=ground-hero.h;
-  hero.vy=0;
-  hero.onGround=true;
+  hero.y=ground-hero.h;hero.vy=0;hero.onGround=true;
  }else hero.onGround=false;
 
  camera=Math.max(0,hero.x-250);
 
  coins.forEach(c=>{
-  if(!c.taken&&
-   Math.abs(hero.x+hero.w/2-c.x)<25&&
-   Math.abs(hero.y+hero.h/2-c.y)<28){
+  if(!c.taken&&Math.abs(hero.x+19-c.x)<25&&Math.abs(hero.y+26-c.y)<30){
    c.taken=true;score++;
   }
  });
-
- obstacles.forEach(o=>{
-  if(hero.x+hero.w>o.x&&hero.x<o.x+o.w&&
-     hero.y+hero.h>o.y+8&&hero.y<o.y+o.h){
-   o.x+=900;lives--;
-   if(lives<=0)endGame("GAME OVER! Your score: "+score);
+ crystals.forEach(c=>{
+  if(!c.taken&&Math.abs(hero.x+19-c.x)<28&&Math.abs(hero.y+26-c.y)<32){
+   c.taken=true;energy=Math.min(100,energy+40);
+   message.textContent="MAGIC ENERGY RESTORED!";
   }
  });
 
- if(score===coins.length)endGame("YOU WIN! Amazing adventure!");
+ enemies.forEach(e=>{
+  if(e.dead)return;
+  e.x+=e.direction*1.1;
+  if(Math.abs(e.x-e.start)>65)e.direction*=-1;
+  if(invulnerable===0&&hero.x+hero.w>e.x&&hero.x<e.x+e.w&&hero.y+hero.h>e.y+8&&hero.y<e.y+e.h){
+   lives--;invulnerable=90;
+   hero.x=Math.max(0,hero.x-45);
+   if(lives<=0)endGame("GAME OVER! Score: "+score);
+  }
+ });
+
+ shots.forEach(s=>s.x+=s.vx);
+ shots=shots.filter(s=>s.x>camera-30&&s.x<camera+850);
+
+ shots.forEach(s=>{
+  enemies.forEach(e=>{
+   if(!e.dead&&Math.abs(s.x-e.x-e.w/2)<25&&Math.abs(s.y-e.y-e.h/2)<28){
+    e.health--;s.x=-99999;
+    if(e.health<=0){
+     e.dead=true;score+=5;
+     message.textContent="ENEMY DEFEATED! +5 POINTS";
+    }
+   }
+  });
+ });
+ shots=shots.filter(s=>s.x!==-99999);
+
+ if(enemies.every(e=>e.dead)){
+  if(level<3){
+   level++;
+   createLevel();
+   message.textContent="LEVEL "+level+" UNLOCKED! Keep going!";
+  }else endGame("VICTORY! AFRICA IS SAVED! Score: "+score);
+ }
  draw();
 }
 
 function endGame(text){
- mode="finished";
- message.textContent=text;
+ mode="finished";message.textContent=text;
  startButton.textContent="PLAY AGAIN";
  keys.left=false;keys.right=false;
 }
@@ -260,7 +290,7 @@ function loop(){
 
 function play(){
  reset();mode="playing";
- message.textContent="Adventure started! Collect the golden coins!";
+ message.textContent="Defeat the enemies! Use ATTACK to shoot magic!";
  startButton.textContent="PLAYING...";
  draw();
 }
@@ -272,25 +302,27 @@ function jump(){
 }
 
 function hold(id,direction){
- const button=document.getElementById(id);
- button.addEventListener("pointerdown",e=>{
+ let b=document.getElementById(id);
+ b.addEventListener("pointerdown",e=>{
   e.preventDefault();keys[direction]=true;
  });
  ["pointerup","pointerleave","pointercancel"].forEach(event=>{
-  button.addEventListener(event,()=>keys[direction]=false);
+  b.addEventListener(event,()=>keys[direction]=false);
  });
 }
 
-startButton.addEventListener("click",play);
-document.getElementById("restart").addEventListener("click",play);
 hold("left","left");
 hold("right","right");
 document.getElementById("jump").addEventListener("pointerdown",jump);
+document.getElementById("attack").addEventListener("pointerdown",attack);
+startButton.addEventListener("click",play);
+document.getElementById("restart").addEventListener("click",play);
 
 window.addEventListener("keydown",e=>{
  if(e.key==="ArrowLeft"||e.key==="a")keys.left=true;
  if(e.key==="ArrowRight"||e.key==="d")keys.right=true;
  if(e.key==="ArrowUp"||e.key===" "||e.key==="w")jump();
+ if(e.key==="x"||e.key==="X")attack();
 });
 window.addEventListener("keyup",e=>{
  if(e.key==="ArrowLeft"||e.key==="a")keys.left=false;
