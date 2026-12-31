@@ -7,139 +7,288 @@
 <title>AFRICA QUEST</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#101b25;color:white;font-family:Arial;text-align:center}
-header{padding:18px;background:#172b38}
-h1{color:#f5bd48;margin:5px}
-canvas{display:block;width:100%;max-width:800px;margin:15px auto;background:#87ceeb;border:3px solid #f5bd48;border-radius:10px;touch-action:none}
-.info{display:flex;justify-content:center;gap:25px;font-size:17px}
-.controls{display:flex;justify-content:center;gap:18px;margin:15px}
-button{background:#f5bd48;color:#17202a;border:0;border-radius:12px;padding:15px 24px;font-size:19px;font-weight:bold;touch-action:none}
-#message{color:#f5bd48;font-weight:bold;min-height:24px}
+body{
+  margin:0;
+  background:#172b25;
+  color:white;
+  font-family:Arial,sans-serif;
+  text-align:center;
+  overflow-x:hidden;
+}
+h1{color:#ffd34e;font-size:clamp(30px,8vw,54px);margin:18px 0 5px}
+.subtitle{color:#f4dca0;margin:5px 0 15px}
+canvas{
+  display:block;
+  width:100%;
+  max-width:800px;
+  margin:15px auto;
+  border:3px solid #e8b94c;
+  border-radius:12px;
+  background:#8bd2e8;
+  touch-action:none;
+}
+button{
+  border:0;
+  border-radius:12px;
+  padding:14px 22px;
+  margin:6px;
+  background:#f5b92f;
+  color:#33200b;
+  font-size:18px;
+  font-weight:bold;
+  cursor:pointer;
+}
+button:active{transform:scale(.95)}
+.controls{display:flex;justify-content:center;gap:12px;flex-wrap:wrap}
+.controls button{min-width:85px}
+#message{color:#ffe29a;min-height:24px;font-weight:bold}
 </style>
 </head>
 <body>
-<header>
-<h1>🌍 AFRICA QUEST</h1>
-<p>Explore Africa. Collect treasures. Become a legend!</p>
-</header>
-<div class="info">
-<span>🪙 Coins: <b id="coins">0</b></span>
-<span>❤️ Lives: <b id="lives">3</b></span>
-</div>
-<canvas id="game" width="800" height="400"></canvas>
-<p id="message">Collect the coins and avoid the obstacles!</p>
+
+<h1>AFRICA QUEST</h1>
+<p class="subtitle">Explore Africa. Collect treasures. Become a legend!</p>
+
+<canvas id="game" width="800" height="420"></canvas>
+
+<div id="message">Your African adventure awaits!</div>
+
+<button id="start">PLAY GAME</button>
+<button id="restart">RESTART</button>
+
 <div class="controls">
-<button id="left">⬅️</button>
-<button id="jump">⬆️ JUMP</button>
-<button id="right">➡️</button>
+<button id="left">◀ LEFT</button>
+<button id="jump">⬆ JUMP</button>
+<button id="right">RIGHT ▶</button>
 </div>
-<button onclick="restart()">RESTART GAME</button>
+
+<p>Move, jump over obstacles and collect golden coins!</p>
+
 <script>
 const canvas=document.getElementById("game");
 const ctx=canvas.getContext("2d");
-let player,coins,lives,obstacles,treasures,keys,playing,score;
-function restart(){
-player={x:60,y:290,w:35,h:55,vy:0,ground:true};
-coins=0;lives=3;score=0;playing=true;
-obstacles=[{x:350,y:335,w:35,h:35},{x:600,y:320,w:35,h:50}];
-treasures=[{x:230,y:280},{x:470,y:240},{x:700,y:280}];
-keys={};document.getElementById("message").textContent="Your adventure begins!";
-updateInfo();draw();
+const message=document.getElementById("message");
+const startButton=document.getElementById("start");
+
+let mode="menu";
+let score=0;
+let lives=3;
+let camera=0;
+let keys={left:false,right:false};
+let hero={x:100,y:300,w:34,h:48,vx:0,vy:0,onGround:false};
+let coins=[];
+let obstacles=[];
+let ground=350;
+
+function reset(){
+  score=0;
+  lives=3;
+  camera=0;
+  hero={x:100,y:300,w:34,h:48,vx:0,vy:0,onGround:false};
+  coins=Array.from({length:25},(_,i)=>({
+    x:300+i*180,
+    y:245-(i%3)*35,
+    taken:false
+  }));
+  obstacles=Array.from({length:18},(_,i)=>({
+    x:500+i*230,
+    y:ground-35,
+    w:32,
+    h:35
+  }));
 }
-function updateInfo(){
-document.getElementById("coins").textContent=coins;
-document.getElementById("lives").textContent=lives;
+
+function background(){
+  let sky=ctx.createLinearGradient(0,0,0,420);
+  sky.addColorStop(0,"#67c5e8");
+  sky.addColorStop(1,"#f8d78a");
+  ctx.fillStyle=sky;
+  ctx.fillRect(0,0,800,420);
+
+  ctx.fillStyle="#fff0a8";
+  ctx.beginPath();
+  ctx.arc(680,85,43,0,Math.PI*2);
+  ctx.fill();
+
+  ctx.fillStyle="#b5a15a";
+  ctx.beginPath();
+  ctx.moveTo(0,290);
+  ctx.lineTo(170,160);
+  ctx.lineTo(350,290);
+  ctx.lineTo(530,170);
+  ctx.lineTo(800,300);
+  ctx.fill();
+
+  ctx.fillStyle="#638b46";
+  ctx.fillRect(0,ground,800,70);
+
+  for(let i=0;i<5;i++){
+    let x=((i*230-camera*.25)%1000+1000)%1000-100;
+    ctx.fillStyle="#68452b";
+    ctx.fillRect(x,210,13,140);
+    ctx.fillStyle="#24723b";
+    ctx.beginPath();
+    ctx.arc(x+7,195,48,0,Math.PI*2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(x-20,220,30,0,Math.PI*2);
+    ctx.fill();
+  }
 }
+
+function drawHero(){
+  let x=hero.x-camera;
+  ctx.fillStyle="#5b321e";
+  ctx.fillRect(x+7,hero.y+16,22,28);
+  ctx.fillStyle="#f0a45a";
+  ctx.beginPath();
+  ctx.arc(x+18,hero.y+10,13,0,Math.PI*2);
+  ctx.fill();
+  ctx.fillStyle="#242020";
+  ctx.fillRect(x+9,hero.y+2,19,5);
+  ctx.fillStyle="#f7d34c";
+  ctx.fillRect(x+7,hero.y+26,23,6);
+  ctx.fillStyle="#202020";
+  ctx.fillRect(x+7,hero.y+42,8,8);
+  ctx.fillRect(x+22,hero.y+42,8,8);
+}
+
 function draw(){
-ctx.clearRect(0,0,800,400);
-let sky=ctx.createLinearGradient(0,0,0,400);
-sky.addColorStop(0,"#68c5ed");sky.addColorStop(1,"#e8d59b");
-ctx.fillStyle=sky;ctx.fillRect(0,0,800,400);
-// Sun
-ctx.fillStyle="#ffdf55";ctx.beginPath();ctx.arc(690,75,40,0,7);ctx.fill();
-// Distant hills
-ctx.fillStyle="#b0b96b";
-ctx.beginPath();ctx.moveTo(0,290);ctx.quadraticCurveTo(180,170,350,290);
-ctx.quadraticCurveTo(570,150,800,280);ctx.lineTo(800,400);ctx.lineTo(0,400);ctx.fill();
-// Ground
-ctx.fillStyle="#9b652e";ctx.fillRect(0,350,800,50);
-ctx.fillStyle="#d49a42";ctx.fillRect(0,350,800,8);
-// Trees
-for(let x of [100,550,750]){
-ctx.fillStyle="#704321";ctx.fillRect(x,250,15,100);
-ctx.fillStyle="#277a39";ctx.beginPath();ctx.arc(x+7,245,35,0,7);ctx.fill();
+  background();
+
+  coins.forEach(c=>{
+    if(c.taken)return;
+    let x=c.x-camera;
+    if(x < -30 || x > 830)return;
+    ctx.fillStyle="#ffce27";
+    ctx.beginPath();
+    ctx.arc(x,c.y,11,0,Math.PI*2);
+    ctx.fill();
+    ctx.strokeStyle="#fff0a0";
+    ctx.lineWidth=3;
+    ctx.stroke();
+  });
+
+  obstacles.forEach(o=>{
+    let x=o.x-camera;
+    if(x < -50 || x > 850)return;
+    ctx.fillStyle="#70452a";
+    ctx.beginPath();
+    ctx.moveTo(x,o.y+o.h);
+    ctx.lineTo(x+o.w/2,o.y);
+    ctx.lineTo(x+o.w,o.y+o.h);
+    ctx.fill();
+  });
+
+  drawHero();
+
+  ctx.fillStyle="#18352a";
+  ctx.font="bold 21px Arial";
+  ctx.fillText("COINS: "+score,20,32);
+  ctx.fillText("LIVES: "+lives,650,32);
 }
-// Coins
-treasures.forEach(c=>{
-if(!c.got){
-ctx.fillStyle="#ffcc22";ctx.beginPath();ctx.arc(c.x,c.y,13,0,7);ctx.fill();
-ctx.strokeStyle="#a56a00";ctx.lineWidth=3;ctx.stroke();
-ctx.fillStyle="#fff1a0";ctx.fillRect(c.x-2,c.y-8,4,16);
-}});
-// Obstacles
-obstacles.forEach(o=>{
-ctx.fillStyle="#74452b";ctx.fillRect(o.x,o.y,o.w,o.h);
-ctx.fillStyle="#a56b39";ctx.fillRect(o.x+5,o.y+5,o.w-10,8);
-});
-// Hero
-ctx.fillStyle="#30201a";ctx.fillRect(player.x+8,player.y,20,20);
-ctx.fillStyle="#a85b32";ctx.fillRect(player.x+5,player.y+20,27,25);
-ctx.fillStyle="#e7ad70";ctx.fillRect(player.x+10,player.y+5,17,13);
-ctx.fillStyle="#172b38";ctx.fillRect(player.x+5,player.y+45,10,10);
-ctx.fillRect(player.x+22,player.y+45,10,10);
-ctx.fillStyle="#fff";ctx.fillRect(player.x+20,player.y+10,3,3);
-// Finish marker
-ctx.fillStyle="#fff";ctx.fillRect(775,260,5,90);
-ctx.fillStyle="#e74c3c";ctx.fillRect(780,260,20,15);
-}
-function overlap(a,b){
-return a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;
-}
+
 function update(){
-if(!playing)return;
-if(keys.left)player.x-=4;
-if(keys.right)player.x+=4;
-player.x=Math.max(0,Math.min(765,player.x));
-player.vy+=0.55;player.y+=player.vy;
-if(player.y+55>=350){player.y=295;player.vy=0;player.ground=true;}
-treasures.forEach(c=>{
-if(!c.got&&overlap(player,{x:c.x-12,y:c.y-12,w:24,h:24})){
-c.got=true;coins++;updateInfo();
-}});
-obstacles.forEach(o=>{
-if(overlap(player,o)){
-lives--;player.x=60;player.y=295;player.vy=0;
-updateInfo();
-if(lives<=0){
-playing=false;document.getElementById("message").textContent="Game over! Press restart.";
+  if(mode!=="playing")return;
+
+  hero.vx=keys.left?-4.2:keys.right?4.2:0;
+  hero.x+=hero.vx;
+  hero.x=Math.max(0,hero.x);
+
+  hero.vy+=0.55;
+  hero.y+=hero.vy;
+
+  if(hero.y+hero.h>=ground){
+    hero.y=ground-hero.h;
+    hero.vy=0;
+    hero.onGround=true;
+  }else{
+    hero.onGround=false;
+  }
+
+  camera=Math.max(0,hero.x-250);
+
+  coins.forEach(c=>{
+    if(!c.taken &&
+      Math.abs(hero.x+hero.w/2-c.x)<25 &&
+      Math.abs(hero.y+hero.h/2-c.y)<28){
+      c.taken=true;
+      score++;
+    }
+  });
+
+  obstacles.forEach(o=>{
+    if(hero.x+hero.w>o.x &&
+       hero.x<o.x+o.w &&
+       hero.y+hero.h>o.y+8 &&
+       hero.y<o.y+o.h){
+      o.x+=900;
+      lives--;
+      if(lives<=0)endGame("GAME OVER! Your score: "+score);
+    }
+  });
+
+  if(score>=coins.length)endGame("YOU WIN! Amazing adventure!");
+  draw();
 }
-}});
-if(coins===3&&player.x>750){
-playing=false;document.getElementById("message").textContent="🏆 LEVEL COMPLETE! You are a legend!";
+
+function endGame(text){
+  mode="finished";
+  message.textContent=text;
+  startButton.textContent="PLAY AGAIN";
 }
-draw();
+
+function loop(){
+  if(mode==="playing")update();
+  requestAnimationFrame(loop);
 }
+
+function play(){
+  reset();
+  mode="playing";
+  message.textContent="Adventure started! Collect the golden coins!";
+  startButton.textContent="PLAYING...";
+  draw();
+}
+
+startButton.addEventListener("click",play);
+document.getElementById("restart").addEventListener("click",play);
+
 function jump(){
-if(playing&&player.ground){player.vy=-12;player.ground=false;}
+  if(mode==="playing"&&hero.onGround){
+    hero.vy=-11;
+    hero.onGround=false;
+  }
 }
-function bind(id,key){
-let b=document.getElementById(id);
-b.addEventListener("pointerdown",e=>{e.preventDefault();keys[key]=true;});
-["pointerup","pointerleave","pointercancel"].forEach(ev=>b.addEventListener(ev,()=>keys[key]=false));
+
+function hold(id,direction){
+  const button=document.getElementById(id);
+  button.addEventListener("pointerdown",e=>{
+    e.preventDefault();
+    keys[direction]=true;
+  });
+  ["pointerup","pointerleave","pointercancel"].forEach(event=>{
+    button.addEventListener(event,()=>keys[direction]=false);
+  });
 }
-bind("left","left");bind("right","right");
-document.getElementById("jump").addEventListener("pointerdown",e=>{e.preventDefault();jump();});
+
+hold("left","left");
+hold("right","right");
+document.getElementById("jump").addEventListener("pointerdown",jump);
+
 window.addEventListener("keydown",e=>{
-if(e.key==="ArrowLeft")keys.left=true;
-if(e.key==="ArrowRight")keys.right=true;
-if(e.key===" "||e.key==="ArrowUp")jump();
+  if(e.key==="ArrowLeft"||e.key==="a")keys.left=true;
+  if(e.key==="ArrowRight"||e.key==="d")keys.right=true;
+  if(e.key==="ArrowUp"||e.key===" "||e.key==="w")jump();
 });
 window.addEventListener("keyup",e=>{
-if(e.key==="ArrowLeft")keys.left=false;
-if(e.key==="ArrowRight")keys.right=false;
+  if(e.key==="ArrowLeft"||e.key==="a")keys.left=false;
+  if(e.key==="ArrowRight"||e.key==="d")keys.right=false;
 });
-restart();
-setInterval(update,1000/60);
+
+reset();
+draw();
+loop();
 </script>
 </body>
 </html>
